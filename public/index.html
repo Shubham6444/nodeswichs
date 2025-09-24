@@ -1,0 +1,711 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Smart Home Controller</title>
+  <link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@400;700;900&family=Rajdhani:wght@300;400;600&display=swap" rel="stylesheet">
+  <style>
+    :root {
+      --background: #0a0a0f;
+      --foreground: #ffffff;
+      --card: #1a1a2e;
+      --card-foreground: #e0e0e0;
+      --primary: #00ffcc;
+      --primary-foreground: #0a0a0f;
+      --secondary: #ff007f;
+      --secondary-foreground: #ffffff;
+      --muted: #2a2a3e;
+      --muted-foreground: #a0a0a0;
+      --accent: #00ffcc;
+      --border: #00ffcc;
+      --radius: 0.5rem;
+      --neon-glow: 0 0 10px currentColor, 0 0 20px currentColor, 0 0 30px currentColor;
+      --neon-glow-strong: 0 0 5px currentColor, 0 0 10px currentColor, 0 0 15px currentColor, 0 0 20px currentColor;
+      --input: #2a2a3e;
+    }
+
+    * {
+      margin: 0;
+      padding: 0;
+      box-sizing: border-box;
+    }
+
+    body {
+      font-family: 'Rajdhani', sans-serif;
+      background: var(--background);
+      color: var(--foreground);
+      line-height: 1.6;
+      min-height: 100vh;
+      padding-bottom: 80px;
+      background-image: 
+        radial-gradient(circle at 20% 80%, rgba(0, 255, 204, 0.1) 0%, transparent 50%),
+        radial-gradient(circle at 80% 20%, rgba(255, 0, 127, 0.1) 0%, transparent 50%);
+    }
+
+    .header {
+      background: var(--card);
+      padding: 1rem;
+      border-bottom: 2px solid var(--border);
+      position: sticky;
+      top: 0;
+      z-index: 100;
+      box-shadow: 0 4px 20px rgba(0, 255, 204, 0.2);
+    }
+
+    .header h1 {
+      font-family: 'Orbitron', monospace;
+      font-weight: 900;
+      font-size: 1.8rem;
+      color: var(--primary);
+      text-align: center;
+      text-shadow: var(--neon-glow);
+      letter-spacing: 2px;
+    }
+
+    .status-bar {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 0.5rem;
+      margin-top: 0.5rem;
+      font-size: 0.875rem;
+      font-weight: 600;
+    }
+
+    .status-indicator {
+      width: 12px;
+      height: 12px;
+      border-radius: 50%;
+      background: #00ff00;
+      box-shadow: 0 0 10px #00ff00, 0 0 20px #00ff00;
+      animation: pulse 2s infinite;
+    }
+
+    .status-indicator.disconnected {
+      background: #ff0040;
+      box-shadow: 0 0 10px #ff0040, 0 0 20px #ff0040;
+    }
+
+    @keyframes pulse {
+      0%, 100% { opacity: 1; }
+      50% { opacity: 0.5; }
+    }
+
+    .main-content {
+      padding: 1rem;
+      max-width: 480px;
+      margin: 0 auto;
+    }
+
+    .device-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+      gap: 1rem;
+      margin-bottom: 2rem;
+    }
+
+    .device-card {
+      background: var(--card);
+      border: 2px solid var(--border);
+      border-radius: var(--radius);
+      padding: 1.5rem;
+      text-align: center;
+      transition: all 0.3s ease;
+      box-shadow: 0 4px 15px rgba(0, 255, 204, 0.2);
+      min-height: 140px;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      position: relative;
+      overflow: hidden;
+    }
+
+    .device-card:hover {
+      border-color: var(--secondary);
+      box-shadow: 0 0 20px rgba(255, 0, 127, 0.4), 0 4px 25px rgba(0, 255, 204, 0.3);
+      transform: translateY(-2px);
+    }
+
+    .device-card:active {
+      transform: scale(0.98) translateY(-2px);
+    }
+
+    .device-card.active::before {
+      content: '';
+      position: absolute;
+      top: 0;
+      left: 0;
+      right: 0;
+      bottom: 0;
+      background: linear-gradient(45deg, transparent, rgba(0, 255, 204, 0.1), transparent);
+      animation: shimmer 2s infinite;
+      pointer-events: none;
+    }
+
+    @keyframes shimmer {
+      0% { transform: translateX(-100%); }
+      100% { transform: translateX(100%); }
+    }
+
+    .device-icon {
+      font-size: 2.5rem;
+      margin-bottom: 0.5rem;
+      filter: drop-shadow(0 0 8px currentColor);
+    }
+
+    .device-name {
+      font-weight: 600;
+      margin-bottom: 0.5rem;
+      font-size: 1rem;
+      color: var(--foreground);
+      text-shadow: 0 0 5px rgba(255, 255, 255, 0.3);
+    }
+
+    .device-status {
+      font-size: 0.875rem;
+      color: var(--muted-foreground);
+      margin-bottom: 1rem;
+      font-weight: 600;
+    }
+
+    .toggle-switch {
+      position: relative;
+      width: 70px;
+      height: 36px;
+      margin: 0 auto;
+    }
+
+    .toggle-input {
+      opacity: 0;
+      width: 0;
+      height: 0;
+    }
+
+    .toggle-slider {
+      position: absolute;
+      cursor: pointer;
+      top: 0;
+      left: 0;
+      right: 0;
+      bottom: 0;
+      background: var(--muted);
+      transition: all 0.3s ease;
+      border-radius: 36px;
+      border: 2px solid var(--border);
+      box-shadow: inset 0 2px 10px rgba(0, 0, 0, 0.3);
+    }
+
+    .toggle-slider:before {
+      position: absolute;
+      content: "";
+      height: 28px;
+      width: 28px;
+      left: 2px;
+      bottom: 2px;
+      background: #ffffff;
+      transition: all 0.3s ease;
+      border-radius: 50%;
+      box-shadow: 0 0 10px rgba(255, 255, 255, 0.5), 0 2px 8px rgba(0, 0, 0, 0.3);
+    }
+
+    .toggle-input:checked + .toggle-slider {
+      background: var(--primary);
+      border-color: var(--primary);
+      box-shadow: var(--neon-glow-strong), inset 0 2px 10px rgba(0, 0, 0, 0.2);
+    }
+
+    .toggle-input:checked + .toggle-slider:before {
+      transform: translateX(34px);
+      background: var(--primary-foreground);
+      box-shadow: 0 0 15px var(--primary), 0 2px 8px rgba(0, 0, 0, 0.3);
+    }
+
+    .schedule-section {
+      background: var(--card);
+      border: 2px solid var(--border);
+      border-radius: var(--radius);
+      padding: 1.5rem;
+      margin-bottom: 1rem;
+      box-shadow: 0 4px 15px rgba(0, 255, 204, 0.2);
+    }
+
+    .schedule-title {
+      font-family: 'Orbitron', monospace;
+      font-weight: 700;
+      font-size: 1.4rem;
+      margin-bottom: 1rem;
+      color: var(--primary);
+      text-shadow: var(--neon-glow);
+      letter-spacing: 1px;
+    }
+
+    .schedule-form {
+      display: flex;
+      flex-direction: column;
+      gap: 1rem;
+    }
+
+    .form-group {
+      display: flex;
+      flex-direction: column;
+      gap: 0.5rem;
+    }
+
+    .form-label {
+      font-weight: 600;
+      font-size: 0.875rem;
+      color: var(--foreground);
+      text-transform: uppercase;
+      letter-spacing: 1px;
+    }
+
+    .form-select,
+    .form-input {
+      padding: 0.75rem;
+      border: 2px solid var(--border);
+      border-radius: calc(var(--radius) - 2px);
+      background: var(--input);
+      color: var(--foreground);
+      font-size: 0.875rem;
+      transition: all 0.3s ease;
+      font-family: 'Rajdhani', sans-serif;
+      font-weight: 600;
+    }
+
+    .form-select:focus,
+    .form-input:focus {
+      outline: none;
+      border-color: var(--secondary);
+      box-shadow: 0 0 15px rgba(255, 0, 127, 0.4);
+    }
+
+    .btn {
+      padding: 0.75rem 1.5rem;
+      border: none;
+      border-radius: calc(var(--radius) - 2px);
+      font-weight: 600;
+      font-size: 0.875rem;
+      cursor: pointer;
+      transition: all 0.3s ease;
+      min-height: 44px;
+      font-family: 'Orbitron', monospace;
+      text-transform: uppercase;
+      letter-spacing: 1px;
+    }
+
+    .btn-primary {
+      background: var(--primary);
+      color: var(--primary-foreground);
+      border: 2px solid var(--primary);
+      box-shadow: var(--neon-glow);
+    }
+
+    .btn-primary:hover {
+      background: var(--secondary);
+      border-color: var(--secondary);
+      box-shadow: var(--neon-glow-strong);
+      transform: translateY(-2px);
+    }
+
+    .btn-primary:active {
+      transform: scale(0.98) translateY(-2px);
+    }
+
+    .schedule-list {
+      list-style: none;
+      margin-top: 1rem;
+    }
+
+    .schedule-item {
+      padding: 0.75rem;
+      background: var(--input);
+      border: 1px solid var(--border);
+      border-radius: calc(var(--radius) - 2px);
+      margin-bottom: 0.5rem;
+      font-size: 0.875rem;
+      font-weight: 600;
+      color: var(--card-foreground);
+      transition: all 0.3s ease;
+    }
+
+    .schedule-item:hover {
+      border-color: var(--secondary);
+      box-shadow: 0 0 10px rgba(255, 0, 127, 0.3);
+    }
+
+    .schedule-item.completed {
+      text-decoration: line-through;
+      opacity: 0.6;
+      border-color: var(--muted-foreground);
+    }
+
+    .bottom-nav {
+      position: fixed;
+      bottom: 0;
+      left: 0;
+      right: 0;
+      background: var(--card);
+      border-top: 2px solid var(--border);
+      padding: 1rem;
+      display: flex;
+      justify-content: space-around;
+      align-items: center;
+      box-shadow: 0 -4px 20px rgba(0, 255, 204, 0.2);
+    }
+
+    .nav-item {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 0.25rem;
+      color: var(--muted-foreground);
+      text-decoration: none;
+      font-size: 0.75rem;
+      min-width: 44px;
+      min-height: 44px;
+      justify-content: center;
+      transition: all 0.3s ease;
+      font-weight: 600;
+      text-transform: uppercase;
+      letter-spacing: 0.5px;
+    }
+
+    .nav-item:hover {
+      color: var(--secondary);
+      text-shadow: 0 0 10px currentColor;
+    }
+
+    .nav-item.active {
+      color: var(--primary);
+      text-shadow: var(--neon-glow);
+    }
+
+    .nav-icon {
+      font-size: 1.5rem;
+      filter: drop-shadow(0 0 5px currentColor);
+    }
+
+    .hidden {
+      display: none !important;
+    }
+
+    @media (max-width: 480px) {
+      .device-grid {
+        grid-template-columns: repeat(2, 1fr);
+      }
+      
+      .main-content {
+        padding: 0.75rem;
+      }
+
+      .header h1 {
+        font-size: 1.5rem;
+      }
+    }
+
+    @keyframes glitch {
+      0%, 100% { transform: translateX(0); }
+      20% { transform: translateX(-2px); }
+      40% { transform: translateX(2px); }
+      60% { transform: translateX(-1px); }
+      80% { transform: translateX(1px); }
+    }
+
+    .header h1:hover {
+      animation: glitch 0.3s ease-in-out;
+    }
+  </style>
+</head>
+<body>
+  <header class="header">
+    <h1>SMART HOME</h1>
+    <div class="status-bar">
+      <div class="status-indicator" id="connectionStatus"></div>
+      <span id="statusText">CONNECTING...</span>
+    </div>
+  </header>
+
+  <main class="main-content">
+    <div class="device-grid" id="deviceGrid">
+      <!-- Devices will be populated by JavaScript -->
+    </div>
+
+    <section class="schedule-section">
+      <h2 class="schedule-title">Schedule Control</h2>
+      <form class="schedule-form" id="scheduleForm">
+        <div class="form-group">
+          <label class="form-label" for="deviceSelect">Device</label>
+          <select class="form-select" id="deviceSelect">
+            <!-- Options populated by JavaScript -->
+          </select>
+        </div>
+        
+        <div class="form-group">
+          <label class="form-label" for="actionSelect">Action</label>
+          <select class="form-select" id="actionSelect">
+            <option value="1">Turn ON</option>
+            <option value="0">Turn OFF</option>
+          </select>
+        </div>
+        
+        <div class="form-group">
+          <label class="form-label" for="delaySelect">Delay</label>
+          <select class="form-select" id="delaySelect">
+            <option value="300000">5 minutes</option>
+            <option value="600000">10 minutes</option>
+            <option value="1800000">30 minutes</option>
+            <option value="3600000">1 hour</option>
+            <option value="custom">Custom</option>
+          </select>
+        </div>
+        
+        <div class="form-group hidden" id="customDelayGroup">
+          <label class="form-label" for="customDelay">Custom delay (minutes)</label>
+          <input type="number" class="form-input" id="customDelay" placeholder="Enter minutes" min="1">
+        </div>
+        
+        <button type="submit" class="btn btn-primary">Add Schedule</button>
+      </form>
+      
+      <ul class="schedule-list" id="scheduleList">
+        <!-- Scheduled items will appear here -->
+      </ul>
+    </section>
+  </main>
+
+  <nav class="bottom-nav">
+    <a href="#" class="nav-item active">
+      <span class="nav-icon">🏠</span>
+      <span>Home</span>
+    </a>
+    <a href="#" class="nav-item">
+      <span class="nav-icon">💡</span>
+      <span>Devices</span>
+    </a>
+    <a href="#" class="nav-item">
+      <span class="nav-icon">⚙️</span>
+      <span>Settings</span>
+    </a>
+    <a href="#" class="nav-item">
+      <span class="nav-icon">🔔</span>
+      <span>Alerts</span>
+    </a>
+  </nav>
+
+  <script>
+    const boardId = "home_board_1";
+    const switchCount = 4;
+    const devices = [
+      { id: 1, name: "LIVING ROOM", icon: "💡", type: "light" },
+      { id: 2, name: "KITCHEN", icon: "💡", type: "light" },
+      { id: 3, name: "BEDROOM", icon: "💡", type: "light" },
+      { id: 4, name: "BATHROOM", icon: "💡", type: "light" }
+    ];
+
+    const deviceGrid = document.getElementById('deviceGrid');
+    const deviceSelect = document.getElementById('deviceSelect');
+    const delaySelect = document.getElementById('delaySelect');
+    const customDelayGroup = document.getElementById('customDelayGroup');
+    const customDelay = document.getElementById('customDelay');
+    const scheduleForm = document.getElementById('scheduleForm');
+    const scheduleList = document.getElementById('scheduleList');
+    const connectionStatus = document.getElementById('connectionStatus');
+    const statusText = document.getElementById('statusText');
+
+    let ws;
+    
+    function connectWebSocket() {
+      try {
+        ws = new WebSocket(`ws://${location.host}/ws`);
+        
+        ws.onopen = () => {
+          console.log('[v0] WebSocket connected');
+          updateConnectionStatus(true);
+          ws.send(JSON.stringify({ type: "hello_browser" }));
+        };
+
+        ws.onmessage = (event) => {
+          const data = JSON.parse(event.data);
+          console.log('[v0] Received message:', data);
+          handleWebSocketMessage(data);
+        };
+
+        ws.onclose = () => {
+          console.log('[v0] WebSocket disconnected');
+          updateConnectionStatus(false);
+          setTimeout(connectWebSocket, 3000);
+        };
+
+        ws.onerror = (error) => {
+          console.log('[v0] WebSocket error:', error);
+          updateConnectionStatus(false);
+        };
+      } catch (error) {
+        console.log('[v0] Failed to connect WebSocket:', error);
+        updateConnectionStatus(false);
+        setTimeout(connectWebSocket, 3000);
+      }
+    }
+
+    function updateConnectionStatus(connected) {
+      connectionStatus.className = `status-indicator ${connected ? '' : 'disconnected'}`;
+      statusText.textContent = connected ? 'CONNECTED' : 'DISCONNECTED';
+    }
+
+    function handleWebSocketMessage(data) {
+      switch (data.type) {
+        case 'init':
+          if (data.states && data.states[boardId]) {
+            updateDeviceStates(data.states[boardId]);
+          }
+          if (data.schedules) {
+            data.schedules.forEach(addScheduleToUI);
+          }
+          break;
+        case 'state':
+          if (data.boardId === boardId) {
+            updateDeviceStates(data);
+          }
+          break;
+        case 'status':
+          if (data.boardId === boardId) {
+            updateConnectionStatus(data.connected);
+          }
+          break;
+        case 'schedule_added':
+          addScheduleToUI(data.schedule);
+          break;
+        case 'schedule_done':
+          markScheduleComplete(data.schedule.id);
+          break;
+      }
+    }
+
+    function createDeviceCard(device) {
+      const card = document.createElement('div');
+      card.className = 'device-card';
+      card.innerHTML = `
+        <div>
+          <div class="device-icon">${device.icon}</div>
+          <div class="device-name">${device.name}</div>
+          <div class="device-status" id="status-${device.id}">Loading...</div>
+        </div>
+        <label class="toggle-switch">
+          <input type="checkbox" class="toggle-input" id="switch-${device.id}">
+          <span class="toggle-slider"></span>
+        </label>
+      `;
+
+      const toggle = card.querySelector(`#switch-${device.id}`);
+      toggle.addEventListener('change', () => {
+        const state = toggle.checked ? 1 : 0;
+        console.log(`[v0] Toggling device ${device.id} to ${state}`);
+        if (ws && ws.readyState === WebSocket.OPEN) {
+          ws.send(JSON.stringify({
+            type: "control",
+            boardId,
+            switch: device.id,
+            state
+          }));
+        }
+      });
+
+      return card;
+    }
+
+    function initializeDevices() {
+      devices.forEach(device => {
+        const card = createDeviceCard(device);
+        deviceGrid.appendChild(card);
+
+        const option = document.createElement('option');
+        option.value = device.id;
+        option.textContent = device.name;
+        deviceSelect.appendChild(option);
+      });
+    }
+
+    function updateDeviceStates(state) {
+      if (state.switches) {
+        Object.entries(state.switches).forEach(([switchId, switchState]) => {
+          const toggle = document.getElementById(`switch-${switchId}`);
+          const status = document.getElementById(`status-${switchId}`);
+          const card = toggle?.closest('.device-card');
+          
+          if (toggle) {
+            toggle.checked = !!switchState;
+          }
+          if (status) {
+            status.textContent = switchState ? 'ONLINE' : 'OFFLINE';
+          }
+          if (card) {
+            card.classList.toggle('active', !!switchState);
+          }
+        });
+      }
+    }
+function addScheduleToUI(schedule) {
+  const li = document.createElement('li');
+  li.className = 'schedule-item';
+  li.id = `schedule-${schedule.id}`;
+  
+  const device = devices.find(d => d.id === schedule.switch);
+  const deviceName = device ? device.name : `Device ${schedule.switch}`;
+  const action = schedule.state ? 'ON' : 'OFF';
+  const time = new Date(schedule.time).toLocaleTimeString();
+  
+  li.textContent = `${deviceName} → ${action} at ${time}`;
+  scheduleList.prepend(li); // ✅ newest first
+}
+
+
+    function markScheduleComplete(scheduleId) {
+      const scheduleElement = document.getElementById(`schedule-${scheduleId}`);
+      if (scheduleElement) {
+        scheduleElement.classList.add('completed');
+      }
+    }
+
+    delaySelect.addEventListener('change', () => {
+      const isCustom = delaySelect.value === 'custom';
+      customDelayGroup.classList.toggle('hidden', !isCustom);
+    });
+
+    scheduleForm.addEventListener('submit', (e) => {
+      e.preventDefault();
+      
+      let delayMs;
+      if (delaySelect.value === 'custom') {
+        const customMinutes = parseInt(customDelay.value);
+        if (!customMinutes || customMinutes < 1) {
+          alert('Please enter a valid delay in minutes (minimum 1)');
+          return;
+        }
+        delayMs = customMinutes * 60000;
+      } else {
+        delayMs = parseInt(delaySelect.value);
+      }
+
+      const schedule = {
+        type: "schedule",
+        boardId,
+        switch: parseInt(deviceSelect.value),
+        state: parseInt(document.getElementById('actionSelect').value),
+        delayMs
+      };
+
+      console.log('[v0] Adding schedule:', schedule);
+      if (ws && ws.readyState === WebSocket.OPEN) {
+        ws.send(JSON.stringify(schedule));
+      }
+
+      scheduleForm.reset();
+      customDelayGroup.classList.add('hidden');
+    });
+
+    initializeDevices();
+    connectWebSocket();
+  </script>
+</body>
+</html>

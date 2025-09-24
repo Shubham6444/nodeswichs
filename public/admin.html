@@ -1,0 +1,128 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>RC Remote – Smart Home</title>
+  <link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@700&display=swap" rel="stylesheet">
+  <style>
+    body {
+      font-family: 'Orbitron', sans-serif;
+      background: #0a0a0f;
+      color: #fff;
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      height: 100vh;
+      margin: 0;
+    }
+
+    .remote {
+      display: grid;
+      grid-template-areas:
+        ". up ."
+        "left center right"
+        ". down .";
+      gap: 20px;
+    }
+
+    .btn {
+      width: 80px;
+      height: 80px;
+      border-radius: 50%;
+      border: 2px solid #00ffcc;
+      background: #1a1a2e;
+      color: #00ffcc;
+      font-size: 1.2rem;
+      font-weight: bold;
+      cursor: pointer;
+      box-shadow: 0 0 10px #00ffcc, inset 0 0 10px #00ffcc;
+      transition: all 0.2s;
+    }
+
+    .btn:active {
+      background: #00ffcc;
+      color: #0a0a0f;
+      box-shadow: 0 0 20px #00ffcc, inset 0 0 20px #00ffcc;
+      transform: scale(0.9);
+    }
+
+    .up   { grid-area: up; }
+    .down { grid-area: down; }
+    .left { grid-area: left; }
+    .right{ grid-area: right; }
+    .center{ grid-area: center; }
+
+    .status {
+      position: fixed;
+      bottom: 20px;
+      text-align: center;
+      width: 100%;
+      font-size: 1rem;
+      color: #0f0;
+    }
+    .status.disconnected { color: #f00; }
+  </style>
+</head>
+<body>
+  <div class="remote">
+    <button class="btn up"    data-id="1">UP</button>
+    <button class="btn left"  data-id="2">LEFT</button>
+    <button class="btn center"data-id="3">OK</button>
+    <button class="btn right" data-id="4">RIGHT</button>
+    <button class="btn down"  data-id="5">DOWN</button>
+  </div>
+
+  <div id="status" class="status">CONNECTING...</div>
+
+  <script>
+    const boardId = "home_board_1";
+    let ws;
+
+    function connectWebSocket() {
+      ws = new WebSocket(`ws://${location.host}/ws`);
+
+      ws.onopen = () => {
+        document.getElementById("status").textContent = "CONNECTED";
+        document.getElementById("status").classList.remove("disconnected");
+        ws.send(JSON.stringify({ type: "hello_browser" }));
+      };
+
+      ws.onclose = () => {
+        document.getElementById("status").textContent = "DISCONNECTED";
+        document.getElementById("status").classList.add("disconnected");
+        setTimeout(connectWebSocket, 3000);
+      };
+    }
+
+    // Handle button press (push like RC remote)
+    document.querySelectorAll(".btn").forEach(btn => {
+      btn.addEventListener("mousedown", () => {
+        const id = parseInt(btn.dataset.id);
+        sendSwitch(id, 1); // press = ON
+      });
+      btn.addEventListener("mouseup", () => {
+        const id = parseInt(btn.dataset.id);
+        sendSwitch(id, 0); // release = OFF
+      });
+      btn.addEventListener("mouseleave", () => {
+        const id = parseInt(btn.dataset.id);
+        sendSwitch(id, 0);
+      });
+    });
+
+    function sendSwitch(switchId, state) {
+      if (ws && ws.readyState === WebSocket.OPEN) {
+        ws.send(JSON.stringify({
+          type: "control",
+          boardId,
+          switch: switchId,
+          state
+        }));
+      }
+    }
+
+    connectWebSocket();
+  </script>
+</body>
+</html>
